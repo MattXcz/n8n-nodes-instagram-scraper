@@ -514,6 +514,23 @@ export class InstagramClient {
 			this.client.state.generateDevice(username);
 			this.applyAppProfile();
 
+			// Modern Instagram password encryption keys are returned by
+			// launcher/sync. Retrieve them explicitly before account.login()
+			// because qe/sync can return 404 without password-key headers.
+			// The key state is updated before request errors are handled, so
+			// a key-bearing challenge or timeout response may still be usable.
+			try {
+				await this.client.launcher.preLoginSync();
+			} catch {
+				// account.login() will report a missing key clearly below.
+			}
+
+			if (!this.client.state.passwordEncryptionPubKey || !this.client.state.passwordEncryptionKeyId) {
+				throw new Error(
+					'Instagram did not provide a password encryption key from launcher/sync. This can be a temporary Instagram/API change; wait a while and retry.',
+				);
+			}
+
 			// preLoginFlow is just realism (mimics the app warming up before
 			// login) - if it fails, still attempt the actual login below.
 			try {
